@@ -257,3 +257,61 @@ pub fn create_main_window() {
         TeamsWindowDelegate::new(RefCell::new(browser_view), ShowState::NORMAL);
     window_create_top_level(Some(&mut window_delegate));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::host_is_allowed;
+
+    #[test]
+    fn allows_apex_of_dotted_suffix() {
+        assert!(host_is_allowed("microsoft.com"));
+        assert!(host_is_allowed("office.com"));
+        assert!(host_is_allowed("sharepoint.com"));
+    }
+
+    #[test]
+    fn allows_subdomains() {
+        assert!(host_is_allowed("teams.microsoft.com"));
+        assert!(host_is_allowed("foo.sharepoint.com"));
+        assert!(host_is_allowed("login.microsoftonline.com"));
+    }
+
+    #[test]
+    fn allows_deep_subdomain() {
+        assert!(host_is_allowed("a.b.c.microsoft.com"));
+    }
+
+    #[test]
+    fn rejects_suffix_lookalikes() {
+        // Leading-dot suffixes must NOT match a naked suffix.
+        assert!(!host_is_allowed("evilmicrosoft.com"));
+        assert!(!host_is_allowed("notmicrosoft.com"));
+    }
+
+    #[test]
+    fn rejects_unrelated_hosts() {
+        assert!(!host_is_allowed("example.com"));
+        assert!(!host_is_allowed("evil.com"));
+    }
+
+    #[test]
+    fn rejects_allowed_label_in_non_final_position() {
+        // Contains "microsoft.com" but does not END with ".microsoft.com".
+        assert!(!host_is_allowed("microsoft.com.evil.com"));
+    }
+
+    #[test]
+    fn normalizes_case() {
+        assert!(host_is_allowed("TEAMS.MICROSOFT.COM"));
+    }
+
+    #[test]
+    fn strips_trailing_dot() {
+        assert!(host_is_allowed("teams.microsoft.com."));
+    }
+
+    #[test]
+    fn rejects_empty_host() {
+        assert!(!host_is_allowed(""));
+    }
+}
