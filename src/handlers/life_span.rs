@@ -65,3 +65,29 @@ fn url_host(url: &str) -> Option<String> {
         Some(host.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::is_url_allowed;
+
+    #[test]
+    fn allows_teams_popup() {
+        assert!(is_url_allowed("https://teams.microsoft.com/"));
+    }
+
+    #[test]
+    fn blocks_external_popup() {
+        assert!(!is_url_allowed("https://example.com/"));
+    }
+
+    // Divergence note (finding #7): unlike request.rs::url_is_allowed, which
+    // blanket-allows non-http schemes, this copy has NO scheme guard and runs
+    // the host check on everything. For a data: URL the two copies disagree —
+    // request.rs returns true, life_span returns false. This test pins the
+    // current life_span behavior and documents the divergence until finding #7
+    // consolidates both into one classify_url.
+    #[test]
+    fn nonhttp_scheme_not_blanket_allowed_here() {
+        assert!(!is_url_allowed("data:text/html,x"));
+    }
+}
