@@ -184,10 +184,19 @@ test: ## Run unit tests.
 
 # --- packaging --------------------------------------------------------------
 
-package: release ## Stage a runnable folder at dist/rustyteams/.
+package: release ## Stage a runnable folder at dist/rustyteams/ (exe + CEF runtime only).
 	@rm -rf $(DIST_DIR)/$(APP_NAME)
 	@mkdir -p $(DIST_DIR)/$(APP_NAME)
-	@cp -R $(RELEASE_DIR)/. $(DIST_DIR)/$(APP_NAME)/
+	@# Stage ONLY the shipped payload: the exe, the CEF runtime files, and
+	@# locales/. Do NOT `cp -R release/.` — that drags in build/, deps/,
+	@# incremental/ and .fingerprint/ (~1.4 GB of build intermediates), bloating
+	@# the folder and the dist archive ~5x. Copy from RELEASE_DIR, where
+	@# _sync-runtime-release has already placed the runtime next to the exe.
+	@cp "$(RELEASE_DIR)/$(EXE)" "$(DIST_DIR)/$(APP_NAME)/"
+	@for f in $(CEF_RUNTIME_FILES); do \
+	  if [ -f "$(RELEASE_DIR)/$$f" ]; then cp "$(RELEASE_DIR)/$$f" "$(DIST_DIR)/$(APP_NAME)/"; fi; \
+	done
+	@if [ -d "$(RELEASE_DIR)/locales" ]; then cp -R "$(RELEASE_DIR)/locales" "$(DIST_DIR)/$(APP_NAME)/"; fi
 	@echo ">> packaged to $(DIST_DIR)/$(APP_NAME)/"
 
 # `dist` produces a user-distributable archive in the native format:

@@ -1,0 +1,13 @@
+# Artifact size budget. Fields: <platform>	<path>	<max_bytes>
+# platform is windows | linux | any. '#' and blank lines ignored.
+# Gates the staged runnable payload from `make package` (exe + CEF runtime),
+# NOT target/release (which also holds ~1.4 GB of build intermediates).
+# Budgets are calibrated at ~1.15x of a real build (15% headroom).
+#
+# Windows: calibrated on a real build (exe 850944 B, dir 398744729 B).
+# Linux:   PROVISIONAL generous values; the linux CI size job should
+#          re-calibrate these down to ~1.15x of its first measured build.
+windows	dist/rustyteams/rustyteams.exe	978586
+windows	dist/rustyteams	458556439
+linux	dist/rustyteams/rustyteams	5000000
+linux	dist/rustyteams	700000000
