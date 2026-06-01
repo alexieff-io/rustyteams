@@ -333,7 +333,16 @@ git commit -m "test: life_span popup-allow tests + finding-7 divergence note"
 **Files:**
 - Modify: `src/app.rs` (the `on_context_initialized` method, around line 83)
 
-- [ ] **Step 1: Replace the method body**
+- [ ] **Step 1: Replace the method body + add a quit Task**
+
+> **Root-cause note (corrected during implementation):** `on_context_initialized`
+> fires *synchronously inside* `initialize()`, **before** `main()` reaches
+> `run_message_loop()`. Calling `quit_message_loop()` directly from the hook is a
+> no-op — there is no running loop to quit — so the app then blocks in
+> `run_message_loop()` forever (verified: 30s hang, exit 124). Unlike
+> `life_span.rs`, which calls `quit_message_loop()` from *within* the running
+> loop, the hook must instead **post the quit onto the UI-thread task queue** so
+> it executes the moment the loop starts pumping.
 
 In `src/app.rs`, find:
 
@@ -350,15 +359,36 @@ Replace with:
             // Smoke-test hook: when RUSTYTEAMS_SMOKE is set, exercise the full
             // CEF bring-up + clean shutdown WITHOUT opening a window (keeps the
             // smoke test headless-friendly). See tests/smoke.rs.
+            //
+            // on_context_initialized fires synchronously *inside* initialize(),
+            // before main() reaches run_message_loop(). Calling quit_message_loop()
+            // directly here is a no-op — there is no running loop to quit, so the
+            // app would then block in run_message_loop() forever. Instead post the
+            // quit onto the UI-thread task queue: it runs the instant the loop
+            // starts pumping, mirroring how life_span.rs quits from inside it.
             if std::env::var_os("RUSTYTEAMS_SMOKE").is_some() {
-                quit_message_loop();
+                post_task(ThreadId::UI, Some(&mut SmokeQuitTask::new()));
                 return;
             }
             browser::create_main_window();
         }
 ```
 
-(`quit_message_loop` is already in scope via `use cef::*;` at the top of `app.rs` — it is the same function `life_span.rs` calls.)
+And add this `Task` impl just after the `wrap_browser_process_handler! { … }`
+block (`post_task`, `ThreadId`, `quit_message_loop`, and the `wrap_task!` macro
+are all in scope via `use cef::*;`):
+
+```rust
+wrap_task! {
+    struct SmokeQuitTask;
+
+    impl Task {
+        fn execute(&self) {
+            quit_message_loop();
+        }
+    }
+}
+```
 
 - [ ] **Step 2: Verify it builds and behaves**
 

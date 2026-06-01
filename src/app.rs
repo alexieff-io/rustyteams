@@ -81,7 +81,31 @@ wrap_browser_process_handler! {
 
     impl BrowserProcessHandler {
         fn on_context_initialized(&self) {
+            // Smoke-test hook: when RUSTYTEAMS_SMOKE is set, exercise the full
+            // CEF bring-up + clean shutdown WITHOUT opening a window (keeps the
+            // smoke test headless-friendly). See tests/smoke.rs.
+            //
+            // on_context_initialized fires synchronously *inside* initialize(),
+            // before main() reaches run_message_loop(). Calling quit_message_loop()
+            // directly here is a no-op — there is no running loop to quit, so the
+            // app would then block in run_message_loop() forever. Instead post the
+            // quit onto the UI-thread task queue: it runs the instant the loop
+            // starts pumping, mirroring how life_span.rs quits from inside it.
+            if std::env::var_os("RUSTYTEAMS_SMOKE").is_some() {
+                post_task(ThreadId::UI, Some(&mut SmokeQuitTask::new()));
+                return;
+            }
             browser::create_main_window();
+        }
+    }
+}
+
+wrap_task! {
+    struct SmokeQuitTask;
+
+    impl Task {
+        fn execute(&self) {
+            quit_message_loop();
         }
     }
 }
