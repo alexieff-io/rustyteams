@@ -90,3 +90,130 @@ jobs:
       - name: Test
         shell: bash
         run: make test
+
+  smoke:
+    name: smoke (${{ matrix.platform }})
+    # Non-blocking initially: display-dependent and may be flaky. Promote to a
+    # required check once it has proven stable.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system deps
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake ninja-build build-essential \
+            libgtk-3-dev libayatana-appindicator3-dev libglib2.0-dev libxdo-dev \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+            libasound2t64 libcups2 libxshmfence1 libpango-1.0-0 xvfb
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ matrix.platform }}
+
+      - name: Cache CEF binaries (Linux)
+        if: matrix.platform == 'linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/cef
+          key: cef-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Cache CEF binaries (Windows)
+        if: matrix.platform == 'windows'
+        uses: actions/cache@v4
+        with:
+          path: ~\.local\share\cef
+          key: cef-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Fetch CEF if not cached
+        shell: bash
+        run: make setup
+
+      # `make build` syncs the CEF runtime into target/debug/ next to the
+      # binary the smoke test will spawn.
+      - name: Build (syncs CEF runtime to target/debug)
+        shell: bash
+        run: make build
+
+      - name: Smoke test (Linux, xvfb)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          CEF_PATH="$HOME/.local/share/cef" \
+            xvfb-run --auto-servernum cargo test --test smoke -- --ignored
+
+      - name: Smoke test (Windows)
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: CEF_PATH="$HOME/.local/share/cef" cargo test --test smoke -- --ignored
+
+  size:
+    name: artifact size gate (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system deps
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake ninja-build build-essential \
+            libgtk-3-dev libayatana-appindicator3-dev libglib2.0-dev libxdo-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ matrix.platform }}
+
+      - name: Cache CEF binaries (Linux)
+        if: matrix.platform == 'linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/cef
+          key: cef-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Cache CEF binaries (Windows)
+        if: matrix.platform == 'windows'
+        uses: actions/cache@v4
+        with:
+          path: ~\.local\share\cef
+          key: cef-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Fetch CEF if not cached
+        shell: bash
+        run: make setup
+
+      # `make package` builds release, syncs the CEF runtime, and stages the
+      # shipped payload (exe + runtime) into dist/rustyteams/ — which is what
+      # the size gate measures.
+      - name: Stage release package
+        shell: bash
+        run: make package
+
+      - name: Artifact size gate
+        shell: bash
+        run: cargo xtask size
