@@ -5,8 +5,8 @@
 # Measured on: Windows 11 Pro for Workstations 10.0.26200 (windows row, 2026-06-01)
 
 [windows]
-startup_ms_median = 174  # `cargo xtask startup` n=7; run 1 is a cold-cache outlier (~8s), median is steady-state
-memory_mib_steady = 0    # fill from `cargo xtask mem`
+startup_ms_median = 174   # `cargo xtask startup` n=7; run 1 is a cold-cache outlier (~8s), median is steady-state
+memory_mib_steady = 1249  # `cargo xtask mem`; summed per-process RSS across 8 CEF processes (overcounts shared pages). Varies with Teams page/login state — treat as indicative.
 
 [linux]
 startup_ms_median = 0
