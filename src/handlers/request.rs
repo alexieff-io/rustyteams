@@ -60,3 +60,71 @@ fn url_host(url: &str) -> Option<String> {
         Some(host.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{url_host, url_is_allowed};
+
+    #[test]
+    fn extracts_host() {
+        assert_eq!(
+            url_host("https://teams.microsoft.com/foo?x=1"),
+            Some("teams.microsoft.com".to_string())
+        );
+    }
+
+    #[test]
+    fn strips_port() {
+        assert_eq!(
+            url_host("https://teams.microsoft.com:443/"),
+            Some("teams.microsoft.com".to_string())
+        );
+    }
+
+    #[test]
+    fn allows_teams_url() {
+        assert!(url_is_allowed("https://teams.microsoft.com/"));
+    }
+
+    #[test]
+    fn blocks_external_https() {
+        assert!(!url_is_allowed("https://example.com/"));
+    }
+
+    // --- Finding #2 security contract ---------------------------------------
+    // These assert the DESIRED secure verdict and currently FAIL because the
+    // hand-rolled parser diverges from Chromium. They are #[ignore]d so CI
+    // stays green. When finding #2 is fixed, delete the #[ignore] attributes
+    // and make them pass. See ENGINEERING_AUDIT.md finding 2.
+
+    #[test]
+    #[ignore = "security target — un-ignore when finding #2 is fixed"]
+    fn blocks_backslash_authority_confusion() {
+        // Chromium treats '\' as an authority terminator → real host is evil.com.
+        assert!(!url_is_allowed(r"http://evil.com\@teams.microsoft.com/"));
+    }
+
+    #[test]
+    #[ignore = "security target — un-ignore when finding #2 is fixed"]
+    fn blocks_uppercase_scheme_external() {
+        assert!(!url_is_allowed("HTTPS://evil.com/"));
+    }
+
+    #[test]
+    #[ignore = "security target — un-ignore when finding #2 is fixed"]
+    fn blocks_leading_whitespace_external() {
+        assert!(!url_is_allowed("  https://evil.com/"));
+    }
+
+    #[test]
+    #[ignore = "security target — un-ignore when finding #2 is fixed"]
+    fn blocks_file_scheme() {
+        assert!(!url_is_allowed("file:///etc/passwd"));
+    }
+
+    #[test]
+    #[ignore = "security target — un-ignore when finding #2 is fixed"]
+    fn blocks_data_scheme() {
+        assert!(!url_is_allowed("data:text/html,<h1>phish</h1>"));
+    }
+}
