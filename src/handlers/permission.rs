@@ -67,3 +67,37 @@ fn host_from_origin(origin: &str) -> Option<String> {
         Some(host.to_ascii_lowercase())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::host_from_origin;
+
+    #[test]
+    fn extracts_origin_host() {
+        assert_eq!(
+            host_from_origin("https://teams.microsoft.com"),
+            Some("teams.microsoft.com".to_string())
+        );
+    }
+
+    #[test]
+    fn lowercases_host() {
+        assert_eq!(
+            host_from_origin("https://TEAMS.MICROSOFT.COM"),
+            Some("teams.microsoft.com".to_string())
+        );
+    }
+
+    #[test]
+    fn strips_port() {
+        assert_eq!(
+            host_from_origin("https://teams.microsoft.com:8080"),
+            Some("teams.microsoft.com".to_string())
+        );
+    }
+
+    #[test]
+    fn none_when_no_host() {
+        assert_eq!(host_from_origin("https://"), None);
+    }
+}

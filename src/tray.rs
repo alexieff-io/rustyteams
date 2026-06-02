@@ -109,7 +109,9 @@ fn pick_external_browser() {
         if let Some(dir) = start {
             dialog = dialog.set_directory(dir);
         }
-        let Some(picked) = dialog.pick_file() else { return; };
+        let Some(picked) = dialog.pick_file() else {
+            return;
+        };
         if let Err(e) = config::set_external_browser(Some(&picked)) {
             eprintln!("rustyteams: failed to save external browser: {e}");
         }

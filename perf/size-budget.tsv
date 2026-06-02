@@ -1,0 +1,14 @@
+# Artifact size budget. Fields: <platform>	<path>	<max_bytes>
+# platform is windows | linux | any. '#' and blank lines ignored.
+# Gates the staged runnable payload from `make package` (exe + CEF runtime),
+# NOT target/release (which also holds ~1.4 GB of build intermediates).
+# Budgets are calibrated at ~1.15x of a real build (15% headroom).
+#
+# Windows: calibrated on a real build (exe 850944 B, dir 398744729 B).
+# Linux:   calibrated on CI build 26845108439 (exe 2622968 B, dir 1483220477 B).
+#          The linux CEF runtime is dominated by an unstripped libcef.so (~1.4 GB),
+#          which is why the dir budget dwarfs Windows.
+windows	dist/rustyteams/rustyteams.exe	978586
+windows	dist/rustyteams	458556439
+linux	dist/rustyteams/rustyteams	3016413
+linux	dist/rustyteams	1705703549
