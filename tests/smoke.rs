@@ -24,7 +24,10 @@ fn binary_starts_and_exits_cleanly() {
     loop {
         match child.try_wait().expect("try_wait failed") {
             Some(status) => {
-                assert!(status.success(), "rustyteams exited with failure: {status:?}");
+                assert!(
+                    status.success(),
+                    "rustyteams exited with failure: {status:?}"
+                );
                 return;
             }
             None => {

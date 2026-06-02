@@ -28,9 +28,17 @@ pub fn run() -> ExitCode {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let fields: Vec<&str> = line.split('\t').map(str::trim).filter(|s| !s.is_empty()).collect();
+        let fields: Vec<&str> = line
+            .split('\t')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
         if fields.len() != 3 {
-            eprintln!("{BUDGET_FILE}:{}: expected 3 tab-separated fields, got {}", idx + 1, fields.len());
+            eprintln!(
+                "{BUDGET_FILE}:{}: expected 3 tab-separated fields, got {}",
+                idx + 1,
+                fields.len()
+            );
             return ExitCode::FAILURE;
         }
         let (plat, path, max) = (fields[0], fields[1], fields[2]);
